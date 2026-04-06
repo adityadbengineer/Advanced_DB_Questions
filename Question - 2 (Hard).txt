@@ -1,0 +1,73 @@
+/*
+
+TASK : find consecutive records
+
+
+
+*/
+
+--CREATE TABLE AND INSERT SCRIPTS
+
+IF OBJECT_ID('dbo.Orders', 'U') IS NOT NULL
+    DROP TABLE dbo.Orders;
+
+CREATE TABLE dbo.Orders (
+    OrderID INT IDENTITY(1,1) PRIMARY KEY,
+    CustomerID INT,
+    OrderDate DATE
+);
+---------------------------------------------------------------
+INSERT INTO dbo.Orders (CustomerID, OrderDate)
+VALUES
+-- Customer 1 → 3 consecutive days ✅
+(1, '2024-01-01'),
+(1, '2024-01-02'),
+(1, '2024-01-03'),
+
+-- Customer 2 → NOT consecutive ❌
+(2, '2024-01-01'),
+(2, '2024-01-03'),
+(2, '2024-01-05'),
+
+-- Customer 3 → 4 consecutive days ✅
+(3, '2024-02-10'),
+(3, '2024-02-11'),
+(3, '2024-02-12'),
+(3, '2024-02-13'),
+
+-- Customer 4 → only 2 days ❌
+(4, '2024-03-01'),
+(4, '2024-03-02'),
+
+-- Customer 5 → multiple streaks (one valid) ✅
+(5, '2024-04-01'),
+(5, '2024-04-02'),
+(5, '2024-04-03'),
+(5, '2024-04-10'),
+(5, '2024-04-11');
+
+-----------------------------------------------------------------
+--SOLUTION - 1
+SELECT DISTINCT t1.CustomerID
+FROM Orders t1
+JOIN Orders t2 
+    ON t1.CustomerID = t2.CustomerID
+    AND t2.OrderDate = DATEADD(DAY, 1, t1.OrderDate)
+JOIN Orders t3 
+    ON t2.CustomerID = t3.CustomerID
+    AND t3.OrderDate = DATEADD(DAY, 1, t2.OrderDate);
+
+-------------------------------------------------------
+
+--SOLUTION - 2
+WITH CTE AS ( 
+SELECT 
+	CustomerID, OrderDate, 
+	DATEADD(day, -ROW_NUMBER() OVER (PARTITION BY CustomerID ORDER BY OrderDate), OrderDate) AS grp FROM Orders 
+),
+Grouped AS ( 
+SELECT 
+	CustomerID, grp, 
+	COUNT(*) AS cnt FROM CTE GROUP BY CustomerID, grp 
+) 
+SELECT DISTINCT CustomerID FROM Grouped WHERE cnt >= 3;
