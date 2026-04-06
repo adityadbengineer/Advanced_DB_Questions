@@ -1,0 +1,85 @@
+/*
+
+TASK : Find continuous streaks of same status for each user
+
+OUTPUT :
+
+| UserID | Status | StartDate  | EndDate    | Days |
+| ------ | ------ | ---------- | ---------- | ---- |
+| 1      | A      | 2024-01-01 | 2024-01-02 | 2    |
+| 1      | B      | 2024-01-03 | 2024-01-05 | 3    |
+| 1      | A      | 2024-01-06 | 2024-01-06 | 1    |
+
+*/
+
+
+IF OBJECT_ID('Logs', 'U') IS NOT NULL
+    DROP TABLE Logs;
+
+CREATE TABLE Logs (
+    LogID INT IDENTITY(1,1) PRIMARY KEY,
+    UserID INT,
+    Status CHAR(1),
+    LogDate DATE
+);
+
+INSERT INTO Logs (UserID, Status, LogDate)
+VALUES
+-- User 1
+(1, 'A', '2024-01-01'),
+(1, 'A', '2024-01-02'),
+(1, 'B', '2024-01-03'),
+(1, 'B', '2024-01-04'),
+(1, 'B', '2024-01-05'),
+(1, 'A', '2024-01-06'),
+
+-- User 2 (extra for testing)
+(2, 'A', '2024-02-01'),
+(2, 'A', '2024-02-02'),
+(2, 'B', '2024-02-03'),
+(2, 'A', '2024-02-04'),
+(2, 'A', '2024-02-05'),
+(2, 'A', '2024-02-06');
+
+-----------------------------------------------------------------------------------------------------------
+
+--SOLUTION - 1
+
+With Cte As(
+Select 
+	LogID, UserID, Status, LogDate,
+	DATEADD(day, -ROW_NUMBER() OVER (PARTITION BY UserID, Status ORDER BY LogDate), LogDate) AS grp
+From Logs
+),
+Grp_Data as (
+Select
+	UserID, Status, grp, Count(*) as cnt
+From Cte Group By UserID, Status, grp
+)
+Select t1.UserID, t1.Status, min(t2.LogDate) startdate, max(t2.LogDate) enddate, t1.cnt
+from Grp_Data t1
+Inner Join Cte t2 on t1.UserID = t2.UserID and t1.Status = t2.Status and t1.grp = t2.grp
+Group By t1.UserID, t1.Status, t1.cnt
+
+-------------------------------------------
+
+--SOLUTION - 2
+
+WITH CTE AS (
+    SELECT 
+        UserID,
+        Status,
+        LogDate,
+        ROW_NUMBER() OVER (PARTITION BY UserID ORDER BY LogDate) -
+        ROW_NUMBER() OVER (PARTITION BY UserID, Status ORDER BY LogDate) AS grp
+    FROM Logs
+)
+SELECT 
+    UserID,
+    Status,
+    MIN(LogDate) AS StartDate,
+    MAX(LogDate) AS EndDate,
+    COUNT(*) AS Days
+FROM CTE
+GROUP BY UserID, Status, grp
+ORDER BY UserID, StartDate;
