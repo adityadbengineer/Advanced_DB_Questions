@@ -1,0 +1,55 @@
+Question 1 : What would you monitor in SQL Server?
+--------------------
+Key Areas to Monitor in SQL Server:
+1) Server Health Monitoring
+-	CPU Usage
+	Monitoring high CPU utilization, CPU spikes, expensive query execution plans.
+	sys.dm_exec_query_stats, sys.dm_exec_requests
+
+-	Memory Usage
+	sys.dm_os_memory_clerks, sys.dm_os_process_memory
+
+-	Disk IO Performance
+	sys.dm_io_virtual_file_stats
+
+2) Database Performance Monitoring
+-	Slow Queries
+	sys.dm_exec_query_stats
+
+-	Blocking & Deadlocks
+	sp_who2, sys.dm_exec_requests, sys.dm_os_wait_stats
+
+-	Index Health
+	sys.dm_db_index_physical_stats
+
+3) SQL Agent Jobs
+msdb.dbo.sysjobs, msdb.dbo.sysjobhistory
+
+4) Security Monitoring
+
+------------------------------------------------------------------------
+Question - 2 : Database CPU suddenly spikes to 100%.
+
+------------------
+Common Causes:
+1) New or changed query plan (Parameter Sniffing)
+2) Missing Index (A table scan on a large table using huge resources)
+3) Sudden increase in query compilations.
+4) A query that starts using massive parallelism.
+5) Auto update statistics (Statistics update kicks in and consumes CPU)
+6) External Load (Non-SQL Processes like backup, antivirus, monitoring competing for CPU)
+
+sys.dm_exec_requests
+sys.dm_exec_query_stats
+------------------------------------------------------------------------
+Question - 3: What is Databricks?
+
+Databricks is a cloud-based unified analytics platform mainly used for big data processing, data engineering, data warehousing, and machine learning. It is built on top of Apache Spark and provides a collaborative environment for developers, data engineers, data analysts, and data scientists.
+
+In my understanding, Databricks simplifies handling large-scale data workloads by combining:
+Data ingestion
+Data transformation
+Streaming
+Machine learning
+Analytics
+into a single platform.

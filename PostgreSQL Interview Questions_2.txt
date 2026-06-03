@@ -1,0 +1,508 @@
+PostgreSQL Interview Questions:
+
+Question - 1 : Tell me about yourself.
+
+Hi, I am Aditya Sharma and I have around 7 years of exp working primarily as database developer or database support specialist with strong exposure to SQL Server and PostgreSQL environments.
+Over the years, I have worked extensively on database development, query optimization, performance tuning, indexing strategies, stored procedures, and production activities. I also have experience handling large transactional databases, troubleshooting slow queries, monitoring database health, supporting deployment activities, handling backup and recovery activities across multiple environments and collaborating closely with developers.
+Currently, I am looking for an opportunity where i can work deeply on postgresql architecture, performance engineering and cloud/database deep exposure which is why this role strongly aligns with my future goals.
+
+------------------------------------------------------------------
+
+Question - 2 : Explain PostgreSQL architecture.
+
+PostgreSQL follows a Client-Server architecture.
+The main PostgreSQL server process is called Postmaster process, which manages:
+- Client Connections
+- Background Processes
+- Recovery Operations
+
+When a client connects, postgresql creates a separate background process for that session.
+Important Background processes include:
+- WAL Writer : Writes changes made on data as log for maintaining durability.
+- Checkpointer : Flushes dirty pages to disk.
+- Background Writer : Similar work to checkpointer but it smoothly writes the data to the disk.
+- Autovaccum Launcher : Cleans dead tuples and release unused space back to the OS.
+- Archiver : Archive the WAL logs to a different directory for PITR.
+- Stats Collector : Collect stats of the table and helps in designing the execution plans.
+
+PostgreSQL stores data in : 
+- Shared Buffers (Memory)
+- WAL Files
+- Data files inside the data directory
+
+When data is modified:
+- Data first go to shared buffers.
+- WAL enteries are written for durability.
+- Later checkpointer flushes dirty pages to the disk.
+
+-----------------------------------------------------------------------------
+
+Question - 3 : What is WAL and why is it important?
+
+WAL stands for Write Ahead Logging.
+
+Before modifying actual data files, PostgreSQL first writes changes into WAL Logs. This ensures durability because even if the database crashes before the data pages are flushed, PostgreSQL can replay the WAL files during recovery.
+
+WAL can be used for PITR, Crash recovery, Replication, High availability.
+
+-----------------------------------------------------------------------------
+
+Question - 4 : What happens if checkpoints are too frequent?
+
+If checkpoints happen too frequently:
+- Disk I/O spikes increase
+- More dirty pages are flushed aggressively
+- System performance degrades
+- Write amplification increases
+
+This can create latency issues in high-ingest systems.
+
+To optimize:
+- Increase checkpoint_timeout
+- Tune max_wal_size
+- Monitor checkpoint_warning
+- Balance recovery time vs runtime performance
+
+-----------------------------------------------------------------------------
+
+Question - 5 : Why is VACUUM needed in PostgreSQL?
+
+PostgreSQL uses MVCC architecture, so old row versions remain after updates/deletes.
+VACUUM removes dead tuples and prevents:
+- Table Bloating
+- Index Bloating
+
+Without vacuum:
+- Storage grows unnecessarily.
+- Query performance degrades.
+
+-----------------------------------------------------------------------------
+
+Question - 6 : What is autovacuum tuning?
+
+Autovaccum tuning involves adjusting thresholds and resource usage to ensure dead tuples are cleaned efficiently without affecting application performance.
+
+Important parameters include:
+- autovacuum_vacuum_scale_factor : Controls When autovacuum should trigger VACUUM.
+- autovacuum_analyze_scale_factor : When autovacuum should trigger VACUUM.
+- autovacuum_work_mem : Controls Memory available for autovacuum operations.
+- autovacuum_naptime : Controls How often autovacuum launcher wakes up.
+
+For high-write tables, we reduce scale factors so vacuum runs more aggressively.
+
+-----------------------------------------------------------------------------
+
+Question - 7 : Difference between B-Tree, GIN, BRIN, and GiST indexes?
+
+Unlike SQL Server, PostgreSQL offers different types of indexes:
+- Hash Index : Used for equality only.
+- B-Tree Index : Used for Equality / Range queries.
+- GIN Index : Used for JSONB, Arrays, Full Text Search.
+- BRIN Index : Huge sequential data sets.
+- GiST Index : Geospatial/PostGIS.
+
+I choose BRIN Index for huge time-series tables because they consume less space.
+
+-----------------------------------------------------------------------------
+
+Question - 8 : What is Index Bloat?
+
+Index bloat happens when indexes contain unused or fragmented enteries due to heavy updates/deletes.
+Solution:
+- REINDEX
+- VACUUM
+- Better Autovaccum tuning
+- Reduce unnecessary indexes
+
+-----------------------------------------------------------------------------
+
+Question - 9 : What is a partial index?
+
+A partial index indexes only rows matching a condition.
+Example
+CREATE INDEX idx_active_users ON users(status) WHERE status = 'ACTIVE';
+
+-----------------------------------------------------------------------------
+
+Question 10 : How do you troubleshoot a slow query?
+
+My approach is systematic:
+1) Identify execution time trend.
+2) Check EXPLAIN ANALYZE plan.
+3) Look For:
+-	Sequential Scans
+-	Hash spills
+-	Wrong Join methods
+-	Misestimated rows
+4) Verify indexes.
+5) Check statistics freshness.
+6) Analyze locks/blocking.
+7) Review query rewrite opportunities.
+8) Check I/O & memory pressure.
+
+I avoid blindly adding indexes without understanding the execution plans.
+
+-----------------------------------------------------------------------------
+
+Question - 11 : What is Time-Series data ?
+
+Time-Series data is collected continously over time intervals where timestamp is the primary dimension.
+
+Examples include:
+-	application logs
+-	server metrics
+-	IoT telemetry
+-	stock prices
+-	sensor readings
+
+These workloads are usually:
+-	high ingest
+-	append-heavy
+-	read optimized for time ranges
+
+-----------------------------------------------------------------------------
+
+Question - 12 : How do you design a PostgreSQL table for time-series workloads?
+
+For Time-Series workloads, I focus on:
+-	Partitioning by timestamp
+-	minimizing index overhead
+-	optimizing WAL generation
+-	retention policies
+
+Example Design:
+Create Table sensor_readings (
+	Device_ID BigInt,
+	Event_Time Timestamp,
+	Temperature Numeric,
+	Payload JSONB
+) Partition By Range(Event_Time);
+
+Then create monthly or daily partitions.
+
+This improves:
+-	partition pruning
+-	vacuum efficiency
+-	query performance
+-	archive handling
+
+-----------------------------------------------------------------------------
+
+Question - 13 : Why is partitioning critical for time-series data?
+
+Time-Series tables grow rapidly.
+
+Without partitioning:
+-	Vacuum becomes expensive.
+-	Indexes becomes huge.
+-	Queries scan unnecessary data.
+-	Retention management becomes difficult.
+
+Partitioning helps:
+-	Fast pruning
+-	Easier archival
+-	faster deletes by dropping partitions
+-	parallelism
+
+-----------------------------------------------------------------------------
+
+Question - 14 : Which index is preffered for huge time-series tables?
+
+For very large append-only time-series tables, BRIN indexes are often preferred.
+Because:
+-	they are lightweight
+-	consumes very little space
+-	ideal for naturally sorted timestamp data
+
+-----------------------------------------------------------------------------
+
+Question - 15 : How would you optimize high ingest workloads?
+
+For high ingest systems i focus on:
+-	Batch Inserts (Using Multi-Value Insert Statement OR Copy Method)
+-	Partitioning 
+-	Reducing unnecessary indexes
+-	WAL tuning
+-	Checkpointer tuning
+-	ASync commits if acceptable
+-	Proper autovacuum tuning
+
+I also avoid excessive triggers or foreign key overhead in ultra-ingest scenerios.
+
+-----------------------------------------------------------------------------
+
+Question - 16 : What is TimescaleDB?
+
+TimescaleDB is a PostgreSQL extension optimized for time-series workloads.
+
+It includes:
+-	Hypertables
+-	Automatic chunking
+-	Automatic compression
+-	Continous aggregates
+-	optimized ingestion / query performance
+It’s commonly used for monitoring and telemetry systems.
+
+-----------------------------------------------------------------------------
+
+Question - 16 : How will you manage a scenerio where you have 10000 devices generating 86 million rows per day?
+
+With TimescaleDB:
+-	Create a hypertable partitioned on Time column.
+-	Add an index on (device_id, time).
+-	Enable compression on chunks older than 1 day (90% space saving).
+-	Create a continuous aggregate for 5 minute averages.
+-	Set a retention policy: drop chunks older than 90 days.
+
+Now you can:
+-	Insert millions of rows per second.
+
+-	Run a dashboard query like “last hour average per device” – it reads only the uncompressed recent chunk.
+
+-	Run “monthly report per device” – uses the continuous aggregate in milliseconds.
+
+-	All with standard SQL and your existing PostgreSQL tools.
+
+-----------------------------------------------------------------------------
+
+Question - 17 : How do you index JSONB data? Query JSONB. How would you optimize the JSONB query?
+
+GIN indexes are commonly used for JSONB columns.
+
+CREATE INDEX idx_payload
+ON events
+USING GIN(payload);
+
+SELECT *
+FROM events
+WHERE payload->>'status' = 'FAILED';
+
+Explanation
+
+“-> returns JSON object
+->> returns text value.”
+
+I would:
+-	Use GIN indexes.
+-	Avoid full document scans.
+-	Use expression indexes.
+-	Avoid huge nested json structures.
+-	Extract frequently queried fields into relational columns.
+
+-----------------------------------------------------------------------------------
+
+Question - 18 : Time-series table reached 5TB and queries becoming slow. What will you do?
+
+I would evaluate:
+-	Partitioning Strategy
+-	Index Type
+-	Retention Policy
+-	Query Pruning
+-	Archival Strategy
+
+Likely Improvements:
+-	Monthly/Daily Partitions
+-	BRIN Indexes
+-	Dropping unused indexes
+-	Moving historical data to cheaper storage
+-	Optimizing AutoVacuum
+
+-------------------------------------------------------------------------------------------------
+
+Question - 19 : JSON queries suddenly became slow.
+
+First I would check:
+-	Missing GIN indexes.
+-	Query patterns
+-	Sequential Scans
+-	Large nested documents
+-	Statistics freshness
+
+Then:
+-	EXPLAIN ANALYZE
+-	Expression Indexes
+-	Partial Indexes
+-	Extracting heavly filtered attributes into relational columns
+
+--------------------------------------------------------------------------------------------------
+
+Question - 20 : Autovacuum struggling on time-series tables. What will you do?
+
+Autovacuum commonly struggles on large time-series tables because massive table sizes and high write rates generate vacuum pressure faster than cleanup can occur.
+My approach is to:
+-	Partition aggressively
+-	Tune autovacuum thresholds
+-	Implement retention policies
+-	Implement retention policies using partitions instead of large DELETE operations.
+-	Using TimescaleDB for better handling time-series data.
+
+---------------------------------------------------------------------------------------------------
+
+Question - 21 : How to prevent deadlocks?
+
+1) Access table/rows in consistent order in all transactions.
+2) Keep transaction short.
+3) Proper indexing.
+4) Use appropriate isolation level.
+
+----------------------------------------------------------------------------------------------------
+
+Question - 22 : PostgreSQL production issues
+Scenerio
+Application normally: 1-2 sec
+Current response: 30-40 sec
+CPU: High
+Application timeouts occurring
+
+Troubleshooting steps will be :
+1) Check current activity (using pg_stat_activity)
+
+SELECT
+    pid, usename, state, wait_event_type, wait_event, query_start, now() - query_start AS runtime, query
+FROM pg_stat_activity WHERE pid <> pg_backend_pid() ORDER BY runtime DESC;
+
+Note: State = 'Active' --> Query currently running, State = 'Idle in Transaction' --> Dangerous,
+runtime > few hours --> potential problem, wait_event_type = 'Lock' --> Blocking Issue
+
+2) Check for Blocking
+We can identify the blocking query and the block victim via the combination of pg_stat_activity and pg_locks.
+
+3) Find long running queries using pg_stat_activity with state = 'active'
+
+SELECT
+    pid, now() - query_start AS duration, query
+FROM pg_stat_activity WHERE state='active' ORDER BY duration DESC;
+
+4) Identify the slow query and analyze its execution plan. (Optimize it further)
+
+EXPLAIN ANALYZE
+SELECT * FROM orders WHERE customer_id = 1001;
+
+5) Identify table statistics last update date and update it if they are stale.
+
+SELECT relname, last_analyze, last_autoanalyze
+FROM pg_stat_user_tables WHERE relname='orders';
+
+Analyze TableName;
+
+6) Check dead tuples accumulation inside tables and clean dead tuples if available.
+
+SELECT
+    relname, n_live_tup, n_dead_tup
+FROM pg_stat_user_tables ORDER BY n_dead_tup DESC;
+
+VACUUM ANALYZE TableName;
+OR
+VACUUM FULL TableName;
+
+7) Check resource consumption
+
+Sometimes postgresql is running fine, but there might be issue in CPU, RAM exhausted, Disk issues etc.
+
+----------------------------------------------------------------------------------------------
+
+Question - 23 : What challenges have you faced while migrating databases?
+
+1) Identifying and resolving data type differences.
+2) Identify and resolve identity columns.
+3) Database code involving SP, functions, triggers, dynamic SQL, cursors etc. conversion.
+4) Resolving SQL syntax differences.
+5) Difference in defining temporary objects.
+6) Index migration.
+7) Performance tuning differences.
+8) Transaction and locking behaviour.
+9) Transferring agent jobs if available.
+10) Migration of logins, users, roles, and permissions.
+11) Post migration, data validation and reconciliation.
+12) Large DB migration and downtime.
+
+-----------------------------------------------------------------------------------------------
+
+Question - 24 : How would you migrate a 2 TB SQL Server Database into PostgreSQL? Explain the steps properly. Also specify the tools can be used to perform the step, if any.
+
+Phase - 1 : Assessment & Discovery
+I will collect information:
+-	DB size and growth rate.
+-	Number of tables including large tables.
+-	Stored Procedures, Functions and Triggers.
+-	Agent jobs.
+-	Linked servers
+-	Security and Permission
+
+Phase - 2 : Schema conversion:
+Convert DB objects:
+-	Tables, Constraints, Indexes, views, stored procedures, functions, triggers.
+Tools used for this AWS SCT or pg_loader or ESF migration tool.
+
+Phase - 3 : PostgreSQL Environment Setup:
+Prepare the target environment:
+-	Create PostgreSQL instance.
+-	Configure storage, WAL settings, autovacuum, backup strategy and monitoring.
+
+Phase - 4 : Intital Full Data Load
+For 2TB data, performing a single bulk load is usually faster than row by row migration.
+Options:
+1) AWS DMS Full Load
+2) pgloader
+3) BCP + PostgreSQL Copy
+4) ESF Migration tool
+
+Phase - 5 : Continous Data Synchronization (CDC)
+
+This is the most important step for reducing downtime.
+While users are working on SQL Server, changes must be replicated to PostgreSQL.
+-	Enable CDC
+EXEC sys.sp_cdc_enable_db; (For SQL Server)
+Tools : AWS DMS CDC or Debezium + Kafka
+Process:
+1) Initial 2TB load completed.
+2) Users continue using SQL server.
+3) CDC captures:
+-	Inserts
+-	Updates
+-	Deletes
+4) Changes continously applied to PostgreSQL.
+
+Phase - 6 : Validation
+Before cutover i would perform extensive validation.
+-	Row Count validation
+-	Record counts, checksums, aggregate totals, key business reports comparison etc.
+
+Phase - 7 : Production Cutover
+1) Announce maintenance window.
+2) Stop application writes.
+3) Allow CDC replication to catch up.
+4) Verify replication lag = 0
+5) Perform final validation.
+6) Redirect application connection strings.
+7) Start application on postgresql.
+
+Phase - 8 : Recovery Plan (Rollback)
+If issue occur:
+1) Stop PostgreSQL traffic.
+2) Point application back to SQL Server.
+3) Resume business operations
+4) Fix issues
+5) Reattempt migration.
+
+-----------------------------------------------------------------------------------------------
+
+Question - 25 : How would you convert XML into relational tables?
+
+1) Analyze the XML structure.
+Identify parent entity, child entity (if available) etc.
+
+2) Design relational tables.
+
+3) Extract XML data using methods like .nodes() and .value() for SQL Server and xpath() and XMLTable for PostgreSQL.
+
+4) In case of large XML files, ETL tools like SSIS, Talend, Informatica etc can be used.
+Process : 
+-	Read XML File.
+-	Parse XML nodes.
+-	Transform hierarichal data.
+-	Load into staging tables.
+-	Apply validation rules and insert into final relational tables.
+
+-----------------------------------------------------------------------------------------------
+
