@@ -506,3 +506,79 @@ Process :
 
 -----------------------------------------------------------------------------------------------
 
+Question - 26 : Explain Hash Join, Nested Loop Join and Merge Join along with examples and when they are used?
+
+1) Nested Loop Join
+
+The database picks one table as the outer table and for every row in that table, it searches matching rows in the other table.
+Example:-
+SELECT e.EmpID,
+       e.EmpName,
+       d.DeptName
+FROM Employees e
+JOIN Departments d
+ON e.DeptID = d.DeptID;
+
+Read one Department row
+Seek matching Employees using index
+
+Read next Department row
+Seek matching Employees using index
+
+When optimizer chooses Nested Loop Join:
+-	One table is small
+-	Join condition is indexed
+-	Expected output rows are small
+
+2) Hash Join 
+
+Hash Join has two phases:
+Phase 1 --> BUILD
+Create hash table from smaller table.
+Departments
+-------------
+1 HR
+2 IT
+3 Finance
+
+Hash(1) -> HR
+Hash(2) -> IT
+Hash(3) -> Finance
+
+Phase 2 --> PROBE
+Scan larger table and look up matching hash values.
+Employees
+----------
+101 John 2
+102 Mike 1
+
+Hash(2) -> IT
+Hash(1) -> HR
+
+Example:-
+SELECT *
+FROM Sales s
+JOIN Customers c
+ON s.CustomerID = c.CustomerID;
+
+Sales = 100 million rows
+Customers = 1 million rows
+
+No useful indexes
+
+When Optimizer Chooses Hash Join:
+-	Large Tables
+-	No suitable indexes
+-	Equality Join = 
+-	Large amount of data
+
+3) Merge Join 
+
+Both inputs must already be sorted.
+
+When Optimizer Chooses Merge Join:
+-	Both tables are large
+-	Data already sorted
+-	Indexes exists on join columns
+-	Equality joins
+
